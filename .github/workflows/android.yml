@@ -20,9 +20,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Installer le SDK Android
-        uses: android-actions/setup-android@v3
-
       # Fournit la commande "gradle" si le projet n'a pas de gradlew
       - name: Installer Gradle
         uses: gradle/actions/setup-gradle@v4
