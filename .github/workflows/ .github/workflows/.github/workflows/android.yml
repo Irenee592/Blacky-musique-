@@ -1,4 +1,3 @@
-
 name: Build Blaky Music APK
 
 on:
@@ -21,18 +20,52 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Décompresser le ZIP
+      - name: Installer le SDK Android
+        uses: android-actions/setup-android@v3
+
+      # Fournit la commande "gradle" si le projet n'a pas de gradlew
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      # Trouve automatiquement le projet : soit dans un ZIP à la racine du dépôt
+      # (n'importe quel nom, ex. BlakyMusic-Android-Starter.zip ou BlakyMusic-Pro.zip),
+      # soit déjà décompressé dans le dépôt.
+      - name: Localiser le projet
         run: |
-          unzip -o BlakyMusic-Android-Starter.zip -d .
+          ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "ZIP trouvé : $ZIP"
+            mkdir -p _project
+            unzip -q -o "$ZIP" -d _project
+          fi
+
+          SETTINGS=$(find . -maxdepth 5 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) \
+            -not -path "./.git/*" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "::error::Aucun projet Android trouvé (settings.gradle introuvable). Ajoutez le ZIP à la racine du dépôt."
+            exit 1
+          fi
+
+          DIR=$(dirname "$SETTINGS")
+          echo "Projet détecté dans : $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
 
       - name: Compiler APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle assembleDebug --stacktrace
+          fi
 
       - name: Récupérer APK
         uses: actions/upload-artifact@v4
         with:
           name: Blaky-Music-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           
